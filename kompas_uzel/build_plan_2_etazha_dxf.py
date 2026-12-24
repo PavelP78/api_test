@@ -111,24 +111,24 @@ def tick(msp, x, y):
     line(msp, (x - s, y - s), (x + s, y + s), "Размеры")
 
 
-def dim_h(msp, x1, x2, y, label, text_above=True, lift=0.0):
+def dim_h(msp, x1, x2, y, label, text_above=True, lift=0.0, shift=0.0):
     if x2 < x1:
         x1, x2 = x2, x1
     line(msp, (x1, y), (x2, y), "Размеры")
     tick(msp, x1, y)
     tick(msp, x2, y)
     gap = p(0.6)
-    mid = (x1 + x2) / 2.0
+    mid = (x1 + x2) / 2.0 + shift
     span_paper = (x2 - x1) / SCALE
+    # Short spans keep horizontal text, as on the source sheet.
     if span_paper < len(label) * 1.7 + 0.8:
-        h = p(1.45) if span_paper < 1.7 else p(1.7)
+        h = p(1.5) if span_paper < 2.2 else p(1.7)
         text(
             msp,
             label,
-            (mid, y + p(3.3 + lift)),
+            (mid, y + p(1.8 + lift)),
             h,
-            align="MIDDLE_CENTER",
-            rotation=90,
+            align="BOTTOM_CENTER",
             layer="Размеры",
         )
         return
@@ -147,7 +147,7 @@ def dim_v(msp, y1, y2, x, label, side="left"):
     gap = p(0.8)
     span_paper = (y2 - y1) / SCALE
     h = p(1.5) if span_paper < len(label) * 1.15 else TD
-    shift = p(1.6) if span_paper < len(label) * 1.15 else 0.0
+    shift = p(2.4) if span_paper < len(label) * 1.15 else 0.0
     if side == "left":
         text(
             msp,
@@ -175,10 +175,13 @@ def chain_h(msp, xs, y, labels):
     for i, label in enumerate(labels):
         span_paper = abs(xs[i + 1] - xs[i]) / SCALE
         lift = 0.0
+        shift = 0.0
         if span_paper < len(label) * 1.7 + 0.8:
-            lift = 1.8 if short_i % 2 else 0.0
+            lift = 1.6 if short_i % 2 else 0.0
+            # 120 mm partitions: park the number in the room beside the wall.
+            shift = p(2.2)
             short_i += 1
-        dim_h(msp, xs[i], xs[i + 1], y, label, lift=lift)
+        dim_h(msp, xs[i], xs[i + 1], y, label, lift=lift, shift=shift)
 
 
 def chain_v(msp, ys, x, labels, side="left"):
@@ -280,14 +283,14 @@ def window_v(msp, y0, y1, x_out, x_in, outward):
 
 
 def section_mark(msp, x, y):
-    """Cutting-plane mark: horizontal stroke, arrow pointing up, number 1."""
-    half = p(5.0)
-    rise = p(9.0)
+    """Cutting-plane mark: bar, arrow pointing up, number 1 beside the stem."""
+    half = p(6.0)
+    rise = p(10.0)
     line(msp, (x - half, y + rise), (x + half, y + rise), "Марки")
     line(msp, (x, y), (x, y + rise), "Марки")
-    line(msp, (x, y + rise), (x - p(1.1), y + rise - p(2.0)), "Марки")
-    line(msp, (x, y + rise), (x + p(1.1), y + rise - p(2.0)), "Марки")
-    text(msp, "1", (x, y - p(1.2)), p(3.5), align="TOP_CENTER", layer="Марки")
+    line(msp, (x, y + rise), (x - p(1.3), y + rise - p(2.4)), "Марки")
+    line(msp, (x, y + rise), (x + p(1.3), y + rise - p(2.4)), "Марки")
+    text(msp, "1", (x + p(2.2), y + p(1.0)), p(3.5), align="MIDDLE_LEFT", layer="Марки")
 
 
 def thick_bar(msp, x0, x1, y):
@@ -309,10 +312,10 @@ def build():
     add_layers(doc)
     msp = doc.modelspace()
 
-    top_wins = [(1670.0, 3480.0), (5945.0, 7755.0), (9070.0, 10580.0), (12165.0, 13975.0)]
-    bot_wins = [(1730.0, 3540.0), (5945.0, 7755.0), (9165.0, 10675.0), (12210.0, 14020.0)]
-    left_wins = [(2420.0, 4230.0), (8407.0, 10217.0)]
-    right_wins = [(1655.0, 3465.0), (9165.0, 10675.0)]
+    top_wins = [(1760.0, 3350.0), (6010.0, 7640.0), (9150.0, 10480.0), (12270.0, 13860.0)]
+    bot_wins = [(1820.0, 3420.0), (6010.0, 7640.0), (9260.0, 10550.0), (12300.0, 13900.0)]
+    left_wins = [(2520.0, 4120.0), (8500.0, 10100.0)]
+    right_wins = [(1790.0, 3360.0), (9270.0, 10630.0)]
 
     # Doors. Type 3 is 910, type 4 is 710, type 2 is 910.
     door3_up = (7710.0, 8620.0)
@@ -358,48 +361,64 @@ def build():
     vwall(msp, P3[0], P3[1], INNER_B, door_right_lo[0], [])
     hwall(msp, P1[1], P3[0], LO_PART[0], LO_PART[1], [door3_lo, door4_lo])
 
-    # Stair enclosure.
-    hwall(msp, ST_L[0], INNER_R, ST_UP[0], ST_UP[1], [door2_up])
-    hwall(msp, ST_L[0], INNER_R, ST_LO[0], ST_LO[1], [door2_lo])
-    vwall(msp, ST_L[0], ST_L[1], ST_LO[1], ST_UP[0], [])
+    # Stair enclosure. Left pier is 250 mm and widens by 120 mm at both landings.
+    step = 120.0
+    pier_l = ST_L[0] - step
+    hwall(msp, ST_L[1], INNER_R, ST_UP[0], ST_UP[1], [door2_up])
+    hwall(msp, ST_L[1], INNER_R, ST_LO[0], ST_LO[1], [door2_lo])
+    # Upper landing head.
+    line(msp, (pier_l, ST_UP[0]), (ST_L[1], ST_UP[0]))
+    line(msp, (pier_l, ST_UP[1]), (ST_L[1], ST_UP[1]))
+    line(msp, (pier_l, ST_UP[0]), (pier_l, ST_UP[1]))
+    line(msp, (ST_L[1], ST_UP[0]), (ST_L[1], ST_UP[1]))
+    line(msp, (ST_L[0], ST_UP[0]), (ST_L[0], ST_UP[0] - 180.0))
+    # Shaft pier.
+    vwall(msp, ST_L[0], ST_L[1], ST_LO[1] + 420.0, ST_UP[0] - 180.0, [])
+    # Lower landing head, stepped toward the corridor.
+    line(msp, (pier_l, ST_LO[1] + 420.0), (ST_L[0], ST_LO[1] + 420.0))
+    line(msp, (pier_l, ST_LO[1] + 420.0), (pier_l, ST_LO[0]))
+    line(msp, (pier_l, ST_LO[0]), (ST_L[1], ST_LO[0]))
+    line(msp, (ST_L[1], ST_LO[0]), (ST_L[1], ST_LO[1] + 420.0))
+    line(msp, (ST_L[0], ST_LO[1] + 420.0), (ST_L[1], ST_LO[1] + 420.0))
+    line(msp, (ST_L[0], ST_LO[1]), (ST_L[0], ST_LO[1] + 420.0))
 
-    mark(msp, P1[0] - 520.0, (door_left_up[0] + door_left_up[1]) / 2.0, "3")
-    mark(msp, (door3_up[0] + door3_up[1]) / 2.0, UP_PART[0] - 420.0, "3")
-    mark(msp, (door4_up[0] + door4_up[1]) / 2.0, UP_PART[0] - 420.0, "4")
-    mark(msp, P3[1] + 780.0, door_right_up[1] - 180.0, "3")
-    mark(msp, (door2_up[0] + door2_up[1]) / 2.0, ST_UP[1] + 80.0, "2")
+    mark(msp, P1[0] - 900.0, (door_left_up[0] + door_left_up[1]) / 2.0, "3")
+    mark(msp, (door3_up[0] + door3_up[1]) / 2.0, (UP_PART[0] + UP_PART[1]) / 2.0, "3")
+    mark(msp, (door4_up[0] + door4_up[1]) / 2.0, (UP_PART[0] + UP_PART[1]) / 2.0, "4")
+    mark(msp, P3[1] + 780.0, (door_right_up[0] + door_right_up[1]) / 2.0, "3")
+    mark(msp, (door2_up[0] + door2_up[1]) / 2.0, (ST_UP[0] + ST_UP[1]) / 2.0, "2")
 
-    mark(msp, P1[0] - 520.0, (door_left_lo[0] + door_left_lo[1]) / 2.0, "3")
-    mark(msp, (door3_lo[0] + door3_lo[1]) / 2.0, LO_PART[1] + 420.0, "3")
-    mark(msp, (door4_lo[0] + door4_lo[1]) / 2.0, LO_PART[1] + 420.0, "4")
-    mark(msp, P3[1] + 780.0, door_right_lo[0] + 180.0, "3")
-    mark(msp, (door2_lo[0] + door2_lo[1]) / 2.0, ST_LO[0] - 80.0, "2")
+    mark(msp, P1[0] - 900.0, (door_left_lo[0] + door_left_lo[1]) / 2.0, "3")
+    mark(msp, (door3_lo[0] + door3_lo[1]) / 2.0, (LO_PART[0] + LO_PART[1]) / 2.0, "3")
+    mark(msp, (door4_lo[0] + door4_lo[1]) / 2.0, (LO_PART[0] + LO_PART[1]) / 2.0, "4")
+    mark(msp, P3[1] + 780.0, (door_right_lo[0] + door_right_lo[1]) / 2.0, "3")
+    mark(msp, (door2_lo[0] + door2_lo[1]) / 2.0, (ST_LO[0] + ST_LO[1]) / 2.0, "2")
     mark(msp, 14640.0, AY["V"], "1")
 
-    text(msp, "ЭП", (5450.0, 11420.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "М", (7600.0, 11420.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "У", (9300.0, 11420.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "Р", (10340.0, 11420.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "В", (9180.0, 10080.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "ЭП", (5600.0, 11640.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "М", (7600.0, 11640.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "У", (9300.0, 11640.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "Р", (10340.0, 11640.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "В", (9780.0, 10140.0), p(3.5), align="MIDDLE_CENTER")
 
-    text(msp, "ЭП", (5450.0, 1750.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "М", (7600.0, 1750.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "У", (9300.0, 1200.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "Р", (10340.0, 1200.0), p(3.5), align="MIDDLE_CENTER")
-    text(msp, "В", (9180.0, 2550.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "ЭП", (5600.0, 1480.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "М", (7600.0, 1480.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "У", (9300.0, 1100.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "Р", (10340.0, 1100.0), p(3.5), align="MIDDLE_CENTER")
+    text(msp, "В", (9780.0, 2480.0), p(3.5), align="MIDDLE_CENTER")
 
-    text(msp, "ОК-2", (2575.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
-    text(msp, "ОК-2", (6850.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
-    text(msp, "ОК-1", (9825.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
-    text(msp, "ОК-2", (13070.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
-    text(msp, "ОК-2", (2635.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
-    text(msp, "ОК-2", (6850.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
-    text(msp, "ОК-1", (9920.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
-    text(msp, "ОК-2", (13115.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
-    text(msp, "ОК-2", (-p(8.0), 9312.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
-    text(msp, "ОК-2", (-p(8.0), 3325.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
-    text(msp, "ОК-2", (W + p(8.0), 9920.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
-    text(msp, "ОК-2", (W + p(8.0), 2560.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
+    text(msp, "ОК-2", (2555.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
+    text(msp, "ОК-2", (6825.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
+    text(msp, "ОК-1", (9815.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
+    text(msp, "ОК-2", (13065.0, H + p(4.0)), p(3.0), align="BOTTOM_CENTER", layer="Марки")
+    text(msp, "ОК-2", (2620.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
+    text(msp, "ОК-2", (6825.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
+    text(msp, "ОК-1", (9905.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
+    text(msp, "ОК-2", (13100.0, -p(6.0)), p(3.0), align="TOP_CENTER", layer="Марки")
+    text(msp, "ОК-2", (-p(8.0), 9300.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
+    text(msp, "ОК-2", (-p(8.0), 3320.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
+    text(msp, "ОК-2", (W + p(8.0), 9950.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
+    text(msp, "ОК-2", (W + p(8.0), 2575.0), p(3.0), align="MIDDLE_CENTER", rotation=90, layer="Марки")
 
     thick_bar(msp, 3100.0, 4150.0, 7000.0)
     thick_bar(msp, 13900.0, 14780.0, 8470.0)
@@ -434,38 +453,44 @@ def build():
     chain_h(
         msp,
         [0.0, WALL, P1[0], P1[1], P2[0], P2[1], P3[0], P3[1], INNER_R, W],
-        10680.0,
+        10940.0,
         ["510", "4240", "120", "3940", "120", "1820", "120", "4240", "510"],
     )
     chain_v(
         msp,
         [UP_WALL[0], UP_PART[0], UP_PART[1], INNER_T],
-        5380.0,
+        4520.0,
         ["2750", "120", "2740"],
+        side="left",
     )
-    dim_v(msp, AY["V"], UP_WALL[0], 6120.0, "190", side="right")
+    dim_v(msp, AY["V"], UP_WALL[0], 6400.0, "190", side="right")
     chain_v(
         msp,
         [INNER_B, LO_PART[0], LO_PART[1], LO_WALL[1]],
-        5380.0,
+        4520.0,
         ["2740", "120", "2750"],
+        side="left",
     )
-    dim_v(msp, LO_WALL[1], AY["V"], 6120.0, "190", side="right")
+    dim_v(msp, LO_WALL[1], AY["V"], 6400.0, "190", side="right")
 
     chain_v(msp, [AY["A"], AY["B"], AY["V"], AY["G"], AY["D"]], -p(18.0), ["4500", "1500", "1500", "4500"])
     dim_v(msp, AY["A"], AY["D"], -p(30.0), "12000")
     dim_h(msp, AX1, AX2, -p(16.0), "15000")
-    dim_v(msp, 0.0, AY["A"], 900.0, "310", side="right")
+    # 310 mm from the outer face to axis A, label under the wall as on the source.
+    line(msp, (AX1, 0.0), (AX1, AY["A"]), "Размеры")
+    tick(msp, AX1, 0.0)
+    tick(msp, AX1, AY["A"])
+    text(msp, "310", (AX1 + p(2.4), -p(9.5)), p(1.7), align="MIDDLE_CENTER", rotation=90, layer="Размеры")
 
-    dim_v(msp, ST_LO[1], ST_UP[0], 13680.0, "2620", side="left")
-    dim_v(msp, ST_UP[0], ST_UP[1], 14560.0, "380", side="left")
-    dim_v(msp, ST_LO[0], ST_LO[1], 14560.0, "380", side="left")
-    chain_h(msp, [ST_L[0], ST_L[1], INNER_R, AX2], 5450.0, ["250", "5610", "200"])
-    dim_h(msp, AX2, W, 7000.0, "310")
-    dim_h(msp, INNER_R, W, 9800.0, "510")
+    dim_v(msp, ST_LO[1], ST_UP[0], 12480.0, "2620", side="left")
+    dim_v(msp, ST_UP[0], ST_UP[1], 13640.0, "380", side="left")
+    dim_v(msp, ST_LO[0], ST_LO[1], 13640.0, "380", side="left")
+    chain_h(msp, [ST_L[0], ST_L[1], INNER_R], 5450.0, ["250", "5610"])
+    dim_h(msp, INNER_R, AX2, 5450.0, "200", shift=-p(3.2))
+    dim_h(msp, AX2, W, 5450.0, "310", shift=p(4.2))
 
-    section_mark(msp, -p(54.0), AY["B"] - p(6.0))
-    section_mark(msp, W + p(28.0), AY["V"] - p(4.0))
+    section_mark(msp, -p(52.0), AY["B"] - p(18.0))
+    section_mark(msp, W + p(22.0), AY["V"] - p(8.0))
 
     text(msp, "План 2-го этажа", (W / 2.0, H + p(16.0)), p(5.0), align="BOTTOM_CENTER")
 
